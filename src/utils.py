@@ -37,9 +37,8 @@ def compute_conditional_risk(s_i, s_j, theta):
     return risk
 
 
-def create_ranking_dataset(X, y, q_id, ranker, num_samples = None):
-    if num_samples is None:
-        num_samples = int(X.shape[0]* log(X.shape[0]))
+def create_ranking_dataset(X, y, q_id, ranker):
+
     # Extract the last column as query indices
     unique_indices = np.unique(q_id)
     rows = []
@@ -49,6 +48,7 @@ def create_ranking_dataset(X, y, q_id, ranker, num_samples = None):
         rows_x = X[q_id == idx]
         rows_y = y[q_id == idx]
         n = rows_x.shape[0]
+        num_samples = int(n* log(n))
         if n < 2:
             continue  # Skip groups with less than 2 rows
         # Sample pairs with replacement

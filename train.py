@@ -62,26 +62,26 @@ def main(dataset, model, seed, prob_model="BT"):
 
     res = pd.DataFrame()
     res["target_coverage"] = [1]
-    res["accuracy"] = [accuracy_score(d_test[-2], preds_test)]
+    res["accuracy"] = [accuracy_score(d_test[:,-2], preds_test)]
     res["coverage"] = [1]
     res["err_rejected"] = [0]
-    print(accuracy_score(d_test[-2], preds_test))
+    print(accuracy_score(d_test[:,-2], preds_test))
     #coverage .95
     target_coverages = [0.99, .95, .90, .85, .80, .75, .70]
     betas = np.quantile(risk_cal, target_coverages)
     for j, beta in enumerate(betas):
         tmp= pd.DataFrame()
         selected = np.where(risk_test < beta, 1, 0)
-        acc_ = accuracy_score(d_test[-2][selected == 1], preds_test[selected == 1])
+        acc_ = accuracy_score(d_test[:,-2][selected == 1], preds_test[selected == 1])
         err_ = 1-acc_
-        err_rejected = 1-accuracy_score(d_test[-2][selected == 0], preds_test[selected == 0])
+        err_rejected = 1-accuracy_score(d_test[:,-2][selected == 0], preds_test[selected == 0])
         cov_ = target_coverages[j]
         tmp["target_coverage"] = [cov_]
         tmp["accuracy"] = [acc_]
         tmp["coverage"] = np.mean(selected)
         tmp["err_rejected"] = [err_rejected]
         res = pd.concat([res, tmp])
-        print(accuracy_score(d_test[-2][selected == 1], preds_test[selected == 1]))
+        print(accuracy_score(d_test[:,-2][selected == 1], preds_test[selected == 1]))
     res["ranker"] = model
     res["seed"] = seed
     res["prob_model"] = prob_model
