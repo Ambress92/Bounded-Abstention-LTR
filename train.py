@@ -3,15 +3,38 @@ import random
 import pandas as pd
 import numpy as np
 import xgboost as xgb
+import lightgbm as lgb
+import argparse
+from catboost import CatBoostRanker, Pool
 
 from sklearn.metrics import accuracy_score
 
-from src.data import load_mslr_10k
+from src.data import load_mslr_10k, load_MQ2007, load_OHSUMED
 from src.utils import create_ranking_dataset, calculate_probabilities
 
-def main(dataset, model, seed, prob_model="BT"):
+def main(dataset, model, seed, prob_model="BT", fold=1):
+    np.random.seed(seed)
+    random.seed(seed)
     if dataset == "mslr":
-        data = load_mslr_10k("data", "cachedir", fold=1)
+        data = load_mslr_10k("data", "cachedir", fold=fold)
+        X_train, y_train, qid_train = data[0].train
+        X_cal, y_cal, qid_cal = data[1]
+        X_test, y_test, qid_test = data[0].test
+        sorted_idx = np.argsort(qid_train)
+        X_train = X_train[sorted_idx]
+        y_train = y_train[sorted_idx]
+        qid_train = qid_train[sorted_idx]
+    elif dataset == "mq2007":
+        data = load_MQ2007("data", "cachedir", fold=fold)
+        X_train, y_train, qid_train = data[0].train
+        X_cal, y_cal, qid_cal = data[1]
+        X_test, y_test, qid_test = data[0].test
+        sorted_idx = np.argsort(qid_train)
+        X_train = X_train[sorted_idx]
+        y_train = y_train[sorted_idx]
+        qid_train = qid_train[sorted_idx]
+    elif dataset == "ohsumed":
+        data = load_OHSUMED("data", "cachedir")
         X_train, y_train, qid_train = data[0].train
         X_cal, y_cal, qid_cal = data[1]
         X_test, y_test, qid_test = data[0].test
@@ -21,22 +44,30 @@ def main(dataset, model, seed, prob_model="BT"):
         qid_train = qid_train[sorted_idx]
     if model == "xgb":
         rnk = xgb.XGBRanker(
-        tree_method="hist",
-        device="cuda",
-        objective="rank:pairwise",
-        lambdarank_pair_method="topk",
-        lambdarank_num_pair_per_sample=13,
-        eval_metric=["ndcg@1", "ndcg@8"],
+            objective="rank:pairwise",
+            n_jobs = 4
     )
-    np.random.seed(seed)
-    random.seed(seed)
-    rnk.fit(
-        X_train,
-        y_train,
-        qid=qid_train,
-        verbose=True,
-    )
-
+        rnk.fit(
+            X_train,
+            y_train,
+            qid=qid_train,
+            verbose=True,
+        )
+    elif model == "cat":
+        rnk = CatBoostRanker(thread_count=4)
+        train_pool = Pool(X_train, label=y_train, group_id=qid_train)
+        rnk.fit(train_pool)
+    elif model == "lgbm":
+        rnk = lgb.LGBMRanker(
+            objective="lambdarank",
+            n_jobs = 4
+        )
+        counters = np.unique(qid_train, return_counts=True)
+        rnk.fit(
+            X_train,
+            y_train,
+            group=counters[1],
+        )
     d_cal = create_ranking_dataset(X_cal, y_cal, qid_cal, rnk)
     d_test = create_ranking_dataset(X_test, y_test, qid_test, rnk)
     # Calculate the values for calibration
@@ -67,27 +98,67 @@ def main(dataset, model, seed, prob_model="BT"):
     res["err_rejected"] = [0]
     print(accuracy_score(d_test[:,-2], preds_test))
     #coverage .95
+    res_oracle = pd.DataFrame()
+    res_random = pd.DataFrame()
+    wrong_preds = np.where(preds_test != d_test[:,-2], 1, 0)
+    cumsum_wp = np.cumsum(wrong_preds)
     target_coverages = [0.99, .95, .90, .85, .80, .75, .70]
     betas = np.quantile(risk_cal, target_coverages)
     for j, beta in enumerate(betas):
         tmp= pd.DataFrame()
+        tmp_random = pd.DataFrame()
+        tmp_oracle = pd.DataFrame()
         selected = np.where(risk_test < beta, 1, 0)
+        selected_random = np.random.binomial(1,target_coverages[j], size=selected.shape)
+        limit_sample = int((1-target_coverages[j])*selected.shape[0])
+        selected_oracle = np.where((wrong_preds == 1) & (cumsum_wp < limit_sample), 0, 1)
         acc_ = accuracy_score(d_test[:,-2][selected == 1], preds_test[selected == 1])
+        acc_random = accuracy_score(d_test[:,-2][selected_random == 1], preds_test[selected_random == 1])
+        acc_oracle = accuracy_score(d_test[:,-2][selected_oracle == 1], preds_test[selected_oracle == 1])
         err_ = 1-acc_
+        err_random = 1-acc_random
+        err_oracle = 1-acc_oracle
         err_rejected = 1-accuracy_score(d_test[:,-2][selected == 0], preds_test[selected == 0])
+        err_rejected_random = 1-accuracy_score(d_test[:,-2][selected_random == 0], preds_test[selected_random == 0])
+        err_rejected_oracle = 1-accuracy_score(d_test[:,-2][selected_oracle == 0], preds_test[selected_oracle == 0])
         cov_ = target_coverages[j]
         tmp["target_coverage"] = [cov_]
+        tmp_random["target_coverage"] = [cov_]
+        tmp_oracle["target_coverage"] = [cov_]
         tmp["accuracy"] = [acc_]
+        tmp_random["accuracy"] = [acc_random]
+        tmp_oracle["accuracy"] = [acc_oracle]
         tmp["coverage"] = np.mean(selected)
+        tmp_random["coverage"] = np.mean(selected_random)
+        tmp_oracle["coverage"] = np.mean(selected_oracle)
         tmp["err_rejected"] = [err_rejected]
+        tmp_random["err_rejected"] = [err_rejected_random]
+        tmp_oracle["err_rejected"] = [err_rejected_oracle]
         res = pd.concat([res, tmp])
+        res_random = pd.concat([res_random, tmp_random])
+        res_oracle = pd.concat([res_oracle, tmp_oracle])
         print(accuracy_score(d_test[:,-2][selected == 1], preds_test[selected == 1]))
     res["ranker"] = model
-    res["seed"] = seed
+    res_oracle["ranker"] = model
+    res_random["ranker"] = model
     res["prob_model"] = prob_model
+    res_random["prob_model"] = "random"
+    res_oracle["prob_model"] = "oracle-{}".format(prob_model)
+    res = pd.concat([res, res_oracle, res_random], axis=0)
+    res["seed"] = seed
     res["dataset"] = dataset
-    res.to_csv("results_{}_{}_{}_{}.csv".format(dataset, model, prob_model, seed), index=False)
+    res.to_csv("results_{}_{}_{}_{}_f{}.csv".format(dataset, model, prob_model, seed, fold), index=False)
 
 if __name__ == "__main__":
-    main("mslr", "xgb", 42)
-    main("mslr", "xgb", 42, "TM")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--model", type=str, default="xgb")
+    args = parser.parse_args()
+    for fold in range(1,6):
+        main("ohsumed", args.model, 42, fold=fold)
+        main("ohsumed", args.model, 42, "TM", fold=fold)
+    for fold in range(1,6):
+        main("mslr", args.model, 42, fold=fold)
+        main("mslr", args.model, 42, "TM", fold=fold)
+    for fold in range(1,6):
+        main("mq2007", args.model, 42, fold=fold)
+        main("mq2007", args.model, 42, "TM", fold=fold)

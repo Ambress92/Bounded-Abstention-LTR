@@ -3,6 +3,7 @@ import pandas as pd
 from tqdm import tqdm
 from math import log
 from scipy.stats import norm
+import random
 
 def calculate_probabilities(s_i, s_j, theta, method ="BT"):
     #BT is bradley terry model, TM is thurstone moesteller model
@@ -42,16 +43,18 @@ def create_ranking_dataset(X, y, q_id, ranker):
     # Extract the last column as query indices
     unique_indices = np.unique(q_id)
     rows = []
-    preds = ranker.predict(X)
     for idx in tqdm(unique_indices, desc="Processing query indices"):
         # Extract rows corresponding to the current query index
         rows_x = X[q_id == idx]
         rows_y = y[q_id == idx]
+        preds = ranker.predict(rows_x)
         n = rows_x.shape[0]
         num_samples = int(n* log(n))
         if n < 2:
             continue  # Skip groups with less than 2 rows
         # Sample pairs with replacement
+        np.random.seed(42)
+        random.seed(42)
         sampled_pairs = np.random.choice(n, (num_samples, 2), replace=True)
         for i, j in sampled_pairs:
             if i == j:
@@ -72,61 +75,3 @@ def create_ranking_dataset(X, y, q_id, ranker):
                 [v_preds, w_preds, v_y, w_y, pair_rank, 0]])
             rows.append(new_row)
     return np.array(rows)
-            #
-            # # Construct the new row
-            # new_row = np.concatenate([
-            #     v[:-3],  # x[0:-3]
-            #     w[:-3],  # y[0:-3]
-            #     v[[-3], w[-3], v[-2], w[-2], 0]
-            # ])
-            #
-            # # Append the new row to D2_rows
-            # D1_rows.append(new_row)
-
-
-
-
-# def create_D1(D1):
-#     # Extract the last column as query indices
-#     query_indices = D1[:, -1].toarray().flatten()
-#
-#     # Unique query indices
-#     unique_indices = np.unique(query_indices)
-#
-#     # Initialize a list to collect rows for D2
-#     D1_rows = []
-#
-#     # Loop through each unique index
-#     for idx in tqdm(unique_indices, desc="Processing query indices"):
-#         # Extract rows corresponding to the current query index
-#         rows = D1[query_indices == idx]
-#         n = rows.shape[0]
-#
-#         if n < 2:
-#             continue  # Skip groups with less than 2 rows
-#
-#
-#         # Sample pairs with replacement
-#         sampled_pairs = np.random.choice(n, (num_samples, 2), replace=True)
-#
-#         for i, j in sampled_pairs:
-#             if i == j:
-#                 continue  # Skip identical rows
-#
-#             # Get rows x and y
-#             x = rows[i].toarray().flatten()
-#             y = rows[j].toarray().flatten()
-#
-#             # Construct the new row
-#             new_row = np.concatenate([
-#                 x[:-3],  # x[0:-3]
-#                 y[:-3],  # y[0:-3]
-#                 [x[-3], y[-3], x[-2], y[-2], 0]
-#             ])
-#
-#             # Append the new row to D2_rows
-#             D1_rows.append(new_row)
-#
-#     # Create the final D2 dataset as a dense matrix
-#     D1 = np.array(D1_rows)
-#     return D1
