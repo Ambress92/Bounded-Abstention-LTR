@@ -6,6 +6,7 @@ import xgboost as xgb
 import lightgbm as lgb
 import argparse
 from catboost import CatBoostRanker, Pool
+import os
 
 from sklearn.metrics import accuracy_score
 
@@ -45,6 +46,8 @@ def main(dataset, model, seed, prob_model="BT", fold=1):
     if model == "xgb":
         rnk = xgb.XGBRanker(
             objective="rank:pairwise",
+            lambdarank_pair_method="mean",
+            lambdarank_num_pair_per_sample=30,
             n_jobs = 4
     )
         rnk.fit(
@@ -68,8 +71,8 @@ def main(dataset, model, seed, prob_model="BT", fold=1):
             y_train,
             group=counters[1],
         )
-    d_cal = create_ranking_dataset(X_cal, y_cal, qid_cal, rnk)
-    d_test = create_ranking_dataset(X_test, y_test, qid_test, rnk)
+    d_cal = create_ranking_dataset(X_cal, y_cal, qid_cal, rnk, dataset=dataset)
+    d_test = create_ranking_dataset(X_test, y_test, qid_test, rnk, dataset=dataset)
     # Calculate the values for calibration
     s_i_cal = d_cal[:,-6]
     s_j_cal = d_cal[:,-5]
@@ -89,9 +92,25 @@ def main(dataset, model, seed, prob_model="BT", fold=1):
     pi_i_test, pi_j_test, pi_0_test = calculate_probabilities(s_i_test, s_j_test, theta, method=prob_model)
     risk_test = 1-np.max(np.c_[pi_j_test, pi_0_test, pi_i_test], axis=1)
 
+    preds_cal = np.argmax(np.c_[pi_j_cal, pi_0_cal, pi_i_cal], axis=1)-1
     preds_test = np.argmax(np.c_[pi_j_test, pi_0_test, pi_i_test], axis=1)-1
 
     res = pd.DataFrame()
+    raw_test = pd.DataFrame(np.c_[risk_test.reshape(-1,1),
+                            d_test[:,-2].reshape(-1,1),
+                            preds_test.reshape(-1,1), pi_j_test.reshape(-1, 1),
+                        pi_0_test.reshape(-1, 1), pi_i_test.reshape(-1, 1)])
+    raw_test.columns = ["risk", "true", "pred", "pi_j", "pi_0", "pi_i"]
+    raw_cal = pd.DataFrame(np.c_[risk_cal.reshape(-1, 1),
+    d_cal[:, -2].reshape(-1, 1),
+    preds_cal.reshape(-1, 1), pi_j_cal.reshape(-1, 1),
+                        pi_0_cal.reshape(-1, 1), pi_i_cal.reshape(-1, 1)])
+    raw_cal.columns = ["risk", "true", "pred", "pi_j", "pi_0", "pi_i"]
+    os.makedirs("resultsRAW/{}".format(dataset), exist_ok=True)
+    raw_test.to_csv("resultsRAW/{}/GCresultsRAW_test_{}_{}_{}_{}_f{}.csv".format(dataset, dataset,
+                                                                                 model, prob_model, seed, fold), index=False)
+    raw_cal.to_csv("resultsRAW/{}/GCresultsRAW_cal_{}_{}_{}_{}_f{}.csv".format(dataset, dataset,
+                                                                               model, prob_model, seed, fold), index=False)
     res["target_coverage"] = [1]
     res["accuracy"] = [accuracy_score(d_test[:,-2], preds_test)]
     res["coverage"] = [1]

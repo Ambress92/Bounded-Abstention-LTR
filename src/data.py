@@ -86,7 +86,6 @@ def load_MQ2007(data_path: str, cache_path: str, fold: int = 1) -> RelDataCV:
     return data,  (X_valid, y_valid, qid_valid)
 
 
-
 def load_OHSUMED(data_path: str, cache_path: str, fold: int = 1) -> RelDataCV:
     """Load the MSLR10k dataset from data_path and cache a pickle object in cache_path.
 

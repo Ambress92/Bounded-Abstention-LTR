@@ -4,6 +4,7 @@ from tqdm import tqdm
 from math import log
 from scipy.stats import norm
 import random
+import itertools
 
 def calculate_probabilities(s_i, s_j, theta, method ="BT"):
     #BT is bradley terry model, TM is thurstone moesteller model
@@ -38,7 +39,7 @@ def compute_conditional_risk(s_i, s_j, theta):
     return risk
 
 
-def create_ranking_dataset(X, y, q_id, ranker):
+def create_ranking_dataset(X, y, q_id, ranker, dataset="mslr"):
 
     # Extract the last column as query indices
     unique_indices = np.unique(q_id)
@@ -55,11 +56,13 @@ def create_ranking_dataset(X, y, q_id, ranker):
         # Sample pairs with replacement
         np.random.seed(42)
         random.seed(42)
-        sampled_pairs = np.random.choice(n, (num_samples, 2), replace=True)
+        if dataset == "mslr":
+            sampled_pairs = np.random.choice(n, (num_samples, 2), replace=True)
+        else:
+            sampled_pairs = np.array(list(itertools.combinations(range(n), 2)))
         for i, j in sampled_pairs:
             if i == j:
                 continue  # Skip identical rows
-
             # Get rows x and y
             v = rows_x[i].toarray().flatten()
             w = rows_x[j].toarray().flatten()
