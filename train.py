@@ -35,7 +35,7 @@ def main(dataset, model, seed, prob_model="BT", fold=1):
         y_train = y_train[sorted_idx]
         qid_train = qid_train[sorted_idx]
     elif dataset == "ohsumed":
-        data = load_OHSUMED("data", "cachedir")
+        data = load_OHSUMED("data", "cachedir", fold=fold)
         X_train, y_train, qid_train = data[0].train
         X_cal, y_cal, qid_cal = data[1]
         X_test, y_test, qid_test = data[0].test
@@ -115,6 +115,9 @@ def main(dataset, model, seed, prob_model="BT", fold=1):
     res["accuracy"] = [accuracy_score(d_test[:,-2], preds_test)]
     res["coverage"] = [1]
     res["err_rejected"] = [0]
+    res["selected_class-1"] = [np.sum(np.where(d_test[:,-2] == -1,1,0))]
+    res["selected_class0"] = [np.sum(np.where(d_test[:,-2] == 0,1,0))]
+    res["selected_class1"] = [np.sum(np.where(d_test[:,-2] == 1,1,0))]
     print(accuracy_score(d_test[:,-2], preds_test))
     #coverage .95
     res_oracle = pd.DataFrame()
@@ -128,9 +131,18 @@ def main(dataset, model, seed, prob_model="BT", fold=1):
         tmp_random = pd.DataFrame()
         tmp_oracle = pd.DataFrame()
         selected = np.where(risk_test < beta, 1, 0)
+        selected_class_n1 = np.where((risk_test < beta) & (d_test[:,-2] == -1), 1, 0)
+        selected_class_0 = np.where((risk_test < beta) & (d_test[:,-2] == 0), 1, 0)
+        selected_class_1 = np.where((risk_test < beta) & (d_test[:,-2] == 1), 1, 0)
         selected_random = np.random.binomial(1,target_coverages[j], size=selected.shape)
+        selected_class_0_random = np.where((selected_random == 1) & (d_test[:,-2] == 0), 1, 0)
+        selected_class_n1_random = np.where((selected_random == 1) & (d_test[:,-2] == -1), 1, 0)
+        selected_class_1_random = np.where((selected_random == 1) & (d_test[:,-2] == 1), 1, 0)
         limit_sample = int((1-target_coverages[j])*selected.shape[0])
         selected_oracle = np.where((wrong_preds == 1) & (cumsum_wp < limit_sample), 0, 1)
+        selected_class_0_oracle = np.where((selected_oracle == 1) & (d_test[:,-2] == 0), 1, 0)
+        selected_class_n1_oracle = np.where((selected_oracle == 1) & (d_test[:,-2] == -1), 1, 0)
+        selected_class_1_oracle = np.where((selected_oracle == 1) & (d_test[:,-2] == 1), 1, 0)
         acc_ = accuracy_score(d_test[:,-2][selected == 1], preds_test[selected == 1])
         acc_random = accuracy_score(d_test[:,-2][selected_random == 1], preds_test[selected_random == 1])
         acc_oracle = accuracy_score(d_test[:,-2][selected_oracle == 1], preds_test[selected_oracle == 1])
@@ -144,6 +156,15 @@ def main(dataset, model, seed, prob_model="BT", fold=1):
         tmp["target_coverage"] = [cov_]
         tmp_random["target_coverage"] = [cov_]
         tmp_oracle["target_coverage"] = [cov_]
+        tmp["selected_class-1"] = [np.sum(selected_class_n1)]
+        tmp_random["selected_class-1"] = [np.sum(selected_class_n1_random)]
+        tmp_oracle["selected_class-1"] = [np.sum(selected_class_n1_oracle)]
+        tmp["selected_class0"] = [np.sum(selected_class_0)]
+        tmp_random["selected_class0"] = [np.sum(selected_class_0_random)]
+        tmp_oracle["selected_class0"] = [np.sum(selected_class_0_oracle)]
+        tmp["selected_class1"] = [np.sum(selected_class_1)]
+        tmp_oracle["selected_class1"] = [np.sum(selected_class_1_oracle)]
+        tmp_random["selected_class1"] = [np.sum(selected_class_1_random)]
         tmp["accuracy"] = [acc_]
         tmp_random["accuracy"] = [acc_random]
         tmp_oracle["accuracy"] = [acc_oracle]
@@ -157,6 +178,7 @@ def main(dataset, model, seed, prob_model="BT", fold=1):
         res_random = pd.concat([res_random, tmp_random])
         res_oracle = pd.concat([res_oracle, tmp_oracle])
         print(accuracy_score(d_test[:,-2][selected == 1], preds_test[selected == 1]))
+    res["total_selected"] = res["selected_class-1"] + res["selected_class0"] + res["selected_class1"]
     res["ranker"] = model
     res_oracle["ranker"] = model
     res_random["ranker"] = model
@@ -166,7 +188,8 @@ def main(dataset, model, seed, prob_model="BT", fold=1):
     res = pd.concat([res, res_oracle, res_random], axis=0)
     res["seed"] = seed
     res["dataset"] = dataset
-    res.to_csv("results_{}_{}_{}_{}_f{}.csv".format(dataset, model, prob_model, seed, fold), index=False)
+    os.makedirs("results/{}".format(dataset), exist_ok=True)
+    res.to_csv("results/{}/results_{}_{}_{}_{}_f{}.csv".format(dataset,dataset, model, prob_model, seed, fold), index=False)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
@@ -175,9 +198,9 @@ if __name__ == "__main__":
     for fold in range(1,6):
         main("ohsumed", args.model, 42, fold=fold)
         main("ohsumed", args.model, 42, "TM", fold=fold)
-    for fold in range(1,6):
-        main("mslr", args.model, 42, fold=fold)
-        main("mslr", args.model, 42, "TM", fold=fold)
-    for fold in range(1,6):
-        main("mq2007", args.model, 42, fold=fold)
-        main("mq2007", args.model, 42, "TM", fold=fold)
+    # for fold in range(1,6):
+    #     main("mq2007", args.model, 42, fold=fold)
+    #     main("mq2007", args.model, 42, "TM", fold=fold)
+    # for fold in range(1,6):
+    #     main("mslr", args.model, 42, fold=fold)
+    #     main("mslr", args.model, 42, "TM", fold=fold)
