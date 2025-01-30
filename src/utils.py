@@ -5,6 +5,7 @@ from math import log
 from scipy.stats import norm
 import random
 import itertools
+from catboost import CatBoostRanker, Pool
 
 def calculate_probabilities(s_i, s_j, theta, method ="BT"):
     #BT is bradley terry model, TM is thurstone moesteller model
@@ -201,7 +202,11 @@ def create_ranking_dataset_with_indices(X, y, q_id, ranker, dataset="mslr"):
 
         #test_pool = Pool(rows_x, group_id = q_id[q_id == idx]) #for catboost
         #preds = ranker.predict(test_pool)
-        preds = ranker.predict(rows_x)
+        if type(ranker) == CatBoostRanker:
+            test_pool = Pool(rows_x, group_id=q_id[q_id == idx])
+            preds = ranker.predict(test_pool)
+        else:
+            preds = ranker.predict(rows_x)
         n = rows_x.shape[0]
         num_samples = int(n * log(n))
         if n < 2:
