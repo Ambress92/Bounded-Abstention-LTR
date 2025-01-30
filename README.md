@@ -23,4 +23,4 @@ To reproduce the experiments on NDCG, run the following command:
 python train_no_ties.py --model $MODEL_NAME
 ```
 
-This will reproduce all the results provided in the code.
+This will reproduce all the results provided in the paper.
