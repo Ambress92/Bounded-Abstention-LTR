@@ -61,7 +61,7 @@ def create_ranking_dataset(X, y, q_id, ranker, dataset="mslr"):
         # Sample pairs with replacement
         np.random.seed(42)
         random.seed(42)
-        if dataset == "mslr":
+        if dataset in ["mslr", "mslr30k", "istella"]:
             sampled_pairs = np.random.choice(n, (num_samples, 2), replace=True)
         else:
             sampled_pairs = np.array(list(itertools.combinations(range(n), 2)))
@@ -84,107 +84,6 @@ def create_ranking_dataset(X, y, q_id, ranker, dataset="mslr"):
             rows.append(new_row)
     return np.array(rows)
 
-
-
-'''
-def compute_avg_ndcg(y_true, y_pred, qid_test, k=30):
-    """
-    Computes the average NDCG across queries.
-    y_true: Ground truth relevance scores (array).
-    y_pred: Predicted scores (array).
-    qid_test: Query IDs corresponding to y_true and y_pred (array).
-    k: Rank cutoff for NDCG.
-    """
-    def compute_ndcg(y_true, y_pred, k):
-        """
-        Computes NDCG at rank k for a single query.
-        y_true: Ground truth relevance scores (array).
-        y_pred: Predicted scores (array).
-        k: Rank cutoff for NDCG.
-        """
-        order = np.argsort(y_pred)[::-1]  # Descending order of predicted scores
-        y_true_sorted = np.take(y_true, order[:k])
-        
-        # Compute DCG
-        dcg = np.sum((2**y_true_sorted - 1) / np.log2(np.arange(2, len(y_true_sorted) + 2)))
-        
-        # Compute ideal DCG
-        ideal_order = np.argsort(y_true)[::-1]  # Ideal descending order
-        y_true_ideal = np.take(y_true, ideal_order[:k])
-        ideal_dcg = np.sum((2**y_true_ideal - 1) / np.log2(np.arange(2, len(y_true_ideal) + 2)))
-        
-        return dcg / ideal_dcg if ideal_dcg > 0 else 0.0
-    
-    # Group data by query IDs
-    unique_qids = np.unique(qid_test)
-    ndcg_per_query = []
-    
-    for qid in unique_qids:
-        # Get indices for this query
-        query_indices = np.where(qid_test == qid)[0]
-        
-        # Extract the true and predicted relevance scores for this query
-        y_true_query = y_true[query_indices]
-        y_pred_query = y_pred[query_indices]
-        
-        # Compute NDCG for this query
-        ndcg = compute_ndcg(y_true_query, y_pred_query, k)
-        ndcg_per_query.append(ndcg)
-    
-    # Compute average NDCG
-    avg_ndcg = np.mean(ndcg_per_query)
-    
-    return avg_ndcg
-
-'''
-
-
-def compute_avg_ndcg(y_true, y_pred, qid_test):
-    """
-    Computes the average NDCG across queries without a rank cutoff.
-    y_true: Ground truth relevance scores (array).
-    y_pred: Predicted scores (array).
-    qid_test: Query IDs corresponding to y_true and y_pred (array).
-    """
-    def compute_ndcg(y_true, y_pred):
-        """
-        Computes NDCG for a single query on the full list.
-        y_true: Ground truth relevance scores (array).
-        y_pred: Predicted scores (array).
-        """
-        order = np.argsort(y_pred)[::-1]  # Descending order of predicted scores
-        y_true_sorted = np.take(y_true, order)
-
-        # Compute DCG
-        dcg = np.sum((2**y_true_sorted - 1) / np.log2(np.arange(2, len(y_true_sorted) + 2)))
-
-        # Compute ideal DCG
-        ideal_order = np.argsort(y_true)[::-1]  # Ideal descending order
-        y_true_ideal = np.take(y_true, ideal_order)
-        ideal_dcg = np.sum((2**y_true_ideal - 1) / np.log2(np.arange(2, len(y_true_ideal) + 2)))
-
-        return dcg / ideal_dcg if ideal_dcg > 0 else 0.0
-
-    # Group data by query IDs
-    unique_qids = np.unique(qid_test)
-    ndcg_per_query = []
-
-    for qid in unique_qids:
-        # Get indices for this query
-        query_indices = np.where(qid_test == qid)[0]
-
-        # Extract the true and predicted relevance scores for this query
-        y_true_query = y_true[query_indices]
-        y_pred_query = y_pred[query_indices]
-
-        # Compute NDCG for this query
-        ndcg = compute_ndcg(y_true_query, y_pred_query)
-        ndcg_per_query.append(ndcg)
-
-    # Compute average NDCG
-    avg_ndcg = np.mean(ndcg_per_query)
-
-    return avg_ndcg
 
 
 def create_ranking_dataset_with_indices(X, y, q_id, ranker, dataset="mslr"):
@@ -215,7 +114,7 @@ def create_ranking_dataset_with_indices(X, y, q_id, ranker, dataset="mslr"):
         # Sample pairs with replacement
         np.random.seed(42)
         random.seed(42)
-        if dataset == "mslr":
+        if dataset in ["mslr", "mslr30k"]:
             sampled_pairs = np.random.choice(n, (num_samples, 2), replace=True)
         else:
             sampled_pairs = np.array(list(itertools.combinations(range(n), 2)))
