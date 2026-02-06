@@ -10,7 +10,7 @@ import os
 
 from sklearn.metrics import accuracy_score
 
-from src.data import load_mslr_10k, load_MQ2007, load_OHSUMED, load_mslr_30k, load_istella
+from src.data import load_mslr_10k, load_MQ2007, load_OHSUMED, load_mslr_30k, load_YAHOO
 from src.utils import create_ranking_dataset, calculate_probabilities
 
 def main(dataset, model, seed, prob_model="BT", fold=1):
@@ -45,6 +45,15 @@ def main(dataset, model, seed, prob_model="BT", fold=1):
         qid_train = qid_train[sorted_idx]
     elif dataset == "ohsumed":
         data = load_OHSUMED("data", "cachedir", fold=fold)
+        X_train, y_train, qid_train = data[0].train
+        X_cal, y_cal, qid_cal = data[1]
+        X_test, y_test, qid_test = data[0].test
+        sorted_idx = np.argsort(qid_train)
+        X_train = X_train[sorted_idx]
+        y_train = y_train[sorted_idx]
+        qid_train = qid_train[sorted_idx]
+    elif dataset == "yahoo":
+        data = load_YAHOO("data", "cachedir", fold=fold)
         X_train, y_train, qid_train = data[0].train
         X_cal, y_cal, qid_cal = data[1]
         X_test, y_test, qid_test = data[0].test
@@ -207,15 +216,18 @@ if __name__ == "__main__":
     parser.add_argument("--dataset", type=str, default="mslr")
     parser.add_argument("--prob_model", type=str, default="BT")
     args = parser.parse_args()
-    for fold in range(1,6):
-        main("ohsumed", args.model, 42, fold=fold)
-        main("ohsumed", args.model, 42, "TM", fold=fold)
-    for fold in range(1,6):
-        main("mq2007", args.model, 42, fold=fold)
-        main("mq2007", args.model, 42, "TM", fold=fold)
-    for fold in range(1,6):
-        main("mslr", args.model, 42, fold=fold)
-        main("mslr", args.model, 42, "TM", fold=fold)
-    for fold in range(1,6):
-       main("mslr30k", args.model, 42, fold=fold)
-       main("mslr30k", args.model, 42, "TM", fold=fold)
+    for fold in range(1,3):
+        main("yahoo", args.model, 42, fold=fold)
+        main("yahoo", args.model, 42, "TM", fold=fold)
+    # for fold in range(1,6):
+    #     main("ohsumed", args.model, 42, fold=fold)
+    #     main("ohsumed", args.model, 42, "TM", fold=fold)
+    # for fold in range(1,6):
+    #     main("mq2007", args.model, 42, fold=fold)
+    #     main("mq2007", args.model, 42, "TM", fold=fold)
+    # for fold in range(1,6):
+    #     main("mslr", args.model, 42, fold=fold)
+    #     main("mslr", args.model, 42, "TM", fold=fold)
+    # for fold in range(1,6):
+    #    main("mslr30k", args.model, 42, fold=fold)
+    #    main("mslr30k", args.model, 42, "TM", fold=fold)
