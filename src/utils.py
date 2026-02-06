@@ -61,7 +61,7 @@ def create_ranking_dataset(X, y, q_id, ranker, dataset="mslr"):
         # Sample pairs with replacement
         np.random.seed(42)
         random.seed(42)
-        if dataset in ["mslr", "mslr30k", "istella"]:
+        if dataset in ["mslr", "mslr30k", "istella", "yahoo"]:
             sampled_pairs = np.random.choice(n, (num_samples, 2), replace=True)
         else:
             sampled_pairs = np.array(list(itertools.combinations(range(n), 2)))
@@ -81,6 +81,44 @@ def create_ranking_dataset(X, y, q_id, ranker, dataset="mslr"):
                 v,  # x[0:-3]
                 w,  # y[0:-3]
                 [v_preds, w_preds, v_y, w_y, pair_rank, 0]])
+            rows.append(new_row)
+    return np.array(rows)
+
+
+def create_ranking_dataset_classifier(X, y, q_id, dataset="mslr"):
+
+    # Extract the last column as query indices
+    unique_indices = np.unique(q_id)
+    rows = []
+    for idx in tqdm(unique_indices, desc="Processing query indices"):
+        # Extract rows corresponding to the current query index
+        rows_x = X[q_id == idx]
+        rows_y = y[q_id == idx]
+        n = rows_x.shape[0]
+        num_samples = int(n* log(n))
+        if n < 2:
+            continue  # Skip groups with less than 2 rows
+        # Sample pairs with replacement
+        np.random.seed(42)
+        random.seed(42)
+        if dataset in ["mslr", "mslr30k", "istella", "yahoo"]:
+            sampled_pairs = np.random.choice(n, (num_samples, 2), replace=True)
+        else:
+            sampled_pairs = np.array(list(itertools.combinations(range(n), 2)))
+        for i, j in sampled_pairs:
+            if i == j:
+                continue  # Skip identical rows
+            # Get rows x and y
+            v = rows_x[i].toarray().flatten()
+            w = rows_x[j].toarray().flatten()
+            v_y = rows_y[i]
+            w_y = rows_y[j]
+            pair_rank = 1 if v_y > w_y else -1 if w_y > v_y else 0
+            # Construct the new row
+            new_row = np.concatenate([
+                v,  # x[0:-3]
+                w,  # y[0:-3]
+                [0, 0, v_y, w_y, pair_rank, 0]])
             rows.append(new_row)
     return np.array(rows)
 
@@ -114,7 +152,7 @@ def create_ranking_dataset_with_indices(X, y, q_id, ranker, dataset="mslr"):
         # Sample pairs with replacement
         np.random.seed(42)
         random.seed(42)
-        if dataset in ["mslr", "mslr30k"]:
+        if dataset in ["mslr", "mslr30k", "yahoo"]:
             sampled_pairs = np.random.choice(n, (num_samples, 2), replace=True)
         else:
             sampled_pairs = np.array(list(itertools.combinations(range(n), 2)))
