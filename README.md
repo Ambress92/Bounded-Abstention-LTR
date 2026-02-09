@@ -26,10 +26,6 @@ python train.py --model $MODEL_NAME
 ```
 
 where $MODEL_NAME can take values 'xgb', 'lgbm' and 'cat'.
-To reproduce the experiments on NDCG, run the following command:
 
-```bash
-python train_no_ties.py --model $MODEL_NAME
-```
 
 This will reproduce all the results provided in the paper.
