@@ -1,7 +1,16 @@
 Repository for the Learning to Rank Bounded Abstention Problem.
 
-The data can be downloaded from: https://www.microsoft.com/en-us/research/project/mslr/ and https://onedrive.live.com/?authkey=%21ACnoZZSZVfHPJd0&id=8FEADC23D838BDA8%21107&cid=8FEADC23D838BDA8
+
+The data can be downloaded from:
+
+- https://www.microsoft.com/en-us/research/project/mslr/ (Web-30k);
+- https://www.microsoft.com/en-us/research/project/letor-learning-rank-information-retrieval/letor-4-0/ (MQ2007);
+- https://www.microsoft.com/en-us/research/project/letor-learning-rank-information-retrieval/letor-3-0/ (OSHUMED);
+- https://huggingface.co/datasets/YahooResearch/Yahoo-Learning-to-Rank-Challenge (Yahoo)
+  
 and should be unzipped in the data/ folder.
+
+
 
 To run our experiments, first create the environment using conda:
 
