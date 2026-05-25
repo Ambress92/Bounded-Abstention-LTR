@@ -165,15 +165,12 @@ if __name__ == "__main__":
     for fold in range(1,3):
         main("yahoo", args.model, 42, "BT", fold=fold)
         main("yahoo", args.model, 42, "TM", fold=fold)
-    # for fold in range(1,6):
-    #     main("ohsumed", args.model, 42, fold=fold)
-    #     main("ohsumed", args.model, 42, "TM", fold=fold)
-    # for fold in range(1,6):
-    #     main("mq2007", args.model, 42, fold=fold)
-    #     main("mq2007", args.model, 42, "TM", fold=fold)
-    # for fold in range(1,6):
-    #     main("mslr", args.model, 42, fold=fold)
-    #     main("mslr", args.model, 42, "TM", fold=fold)
-    # for fold in range(1,6):
-    #    main("mslr30k", args.model, 42, fold=fold)
-    #    main("mslr30k", args.model, 42, "TM", fold=fold)
+    for fold in range(1,6):
+        main("ohsumed", args.model, 42, fold=fold)
+        main("ohsumed", args.model, 42, "TM", fold=fold)
+    for fold in range(1,6):
+        main("mq2007", args.model, 42, fold=fold)
+        main("mq2007", args.model, 42, "TM", fold=fold)
+    for fold in range(1,6):
+       main("mslr30k", args.model, 42, fold=fold)
+       main("mslr30k", args.model, 42, "TM", fold=fold)
